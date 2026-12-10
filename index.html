@@ -1128,8 +1128,9 @@
         return typeof hints === "number" ? (hints === 0 ? "ヒントなし" : "ヒント" + hints + "回") : "";
       }
 
-      /* クリア進捗をこの端末に覚える（問題番号で保存するので、シートから問題が増えてもずれない） */
-      var PROGRESS_KEY = "risu-cleared-problems";
+      /* クリア進捗をこの端末に覚える（問題番号で保存するので、シートから問題が増えてもずれない）。
+         家族版と同じドメインに置かれても進捗が混ざらないよう、キーはゲスト専用名にする */
+      var PROGRESS_KEY = "risu-guest-cleared-problems";
       function problemNoOf(p){
         var m = /(\d+)/.exec(p && p.name ? p.name : "");
         return m ? parseInt(m[1], 10) : null;
@@ -1193,7 +1194,7 @@
          探索が上限（ノード数・時間）を超えたら判定不能として最上位に倒す。
          結果は問題番号＋盤面ハッシュで localStorage にキャッシュし、
          起動直後は一覧の裏で1問ずつ計算してチップの★を後から足す */
-      var DIFF_KEY = "risu-difficulty-v1";
+      var DIFF_KEY = "risu-guest-difficulty-v1"; // 家族版と同ドメインでも混ざらないようゲスト専用名
       var DIFF_LABELS = ["", "やさしい", "ふつう", "むずかしい", "とてもむずかしい"];
       var diffCache = null; // 問題番号 -> {h: 盤面ハッシュ, t: 段階1〜4}
       function diffHash(p){
