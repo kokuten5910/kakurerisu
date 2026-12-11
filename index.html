@@ -719,7 +719,7 @@
           <h1>かくれリス</h1>
         </div>
         <p class="lead">色ごとにリスが1匹ずつ隠れているよ。全色・横列・縦列すべてに1匹ずつ、となり合わないように探そう。</p>
-        <div class="guest-banner" id="guest-banner-list" role="status">🎮 ゲストモードでプレイ中<span>記録はこの端末にだけ残ります。みんなのランキング（名前）は表示されません。問題ごとの1位タイムに挑戦できるよ。</span></div>
+        <div class="guest-banner" id="guest-banner-list" role="status">🎮 ゲストモードでプレイ中<span>自分のベストはこの端末にだけ残ります。みんなのランキング（名前）は表示されません。問題ごとの1位タイムに挑戦できるよ。</span></div>
 
         <div class="rules">
           <h2>ルールは3つだけ</h2>
@@ -767,7 +767,8 @@
         <div id="continue-area"></div>
         <div id="plist"></div>
         <div id="pdetail"></div>
-        <p class="note" id="list-note">クリアすると次の問題が開きます。チップをタップすると、その問題の1位タイムと自分のベストが見られます。記録はこの端末にだけ残ります。</p>
+        <p class="note" id="list-note">クリアすると次の問題が開きます。チップをタップすると、その問題の1位タイムと自分のベストが見られます。自分のベストはこの端末にだけ残ります。</p>
+        <p class="note" style="margin-top:4px">アクセス記録（訪問・プレイ・クリア）を取っています。名前などの個人情報は取りません。</p>
       </section>
 
       <!-- ===== ゲーム ===== -->
@@ -785,7 +786,7 @@
           </div>
         </div>
 
-        <div class="guest-banner game" id="guest-banner-game" role="status">🎮 ゲストモードでプレイ中<span>記録はこの端末にだけ残ります。</span></div>
+        <div class="guest-banner game" id="guest-banner-game" role="status">🎮 ゲストモードでプレイ中<span>自分のベストはこの端末にだけ残ります。</span></div>
 
         <div class="msg" id="g-msg" role="status"><span class="msg-text" id="g-msg-text">ダブルタップでリスを置いてみよう</span></div>
 
@@ -1053,14 +1054,60 @@
       var groupOpen = null;           // グループの開閉状態 {key: bool}（初回描画で初期化）
       /* ===== ゲスト専用ページ（常時ゲストモード固定。切り替え用パラメータはない） =====
          見せるのは「問題ごとの1位の公式タイム（＋ヒント回数）」だけ。名前・順位表・
-         自分が1位の表示は一切出さない。ゲストの記録はどこへも送らず、
+         自分が1位の表示は一切出さない。ゲスト自身のベストは
          この端末の localStorage（risu-guest-best）にだけ残す。
-         窓口はゲスト専用のもので、問題リストと名前なし1位タイムしか返らない */
+         窓口はゲスト専用のもので、問題リストと名前なし1位タイムしか返らない。
+         アクセス記録（訪問・開始・クリア）だけは、名前を含まない匿名ID付きで
+         同じ窓口へ送る（logGuestEvent 参照） */
       var guestTops = null;           // idx -> {sec, hints}（未取得・取得失敗時は null のまま）
 
       /* ===== ゲスト専用窓口（Apps Script Webアプリ） =====
-         ?type=problems（問題リスト）と ?type=top（名前なし1位タイム）だけを取得する */
+         取得は ?type=problems（問題リスト）と ?type=top（名前なし1位タイム）のGETだけ。
+         送信はアクセス記録（type:"log"）のPOSTだけ */
       var GUEST_URL = "https://script.google.com/macros/s/AKfycbyqvotAjh8cWNpzsdtiyWC0pR5p9SAavB3zAloQ_QllzZy2KISO5E3SJ9eEy5VBXmQi/exec";
+
+      /* ===== アクセス記録（訪問・プレイ開始・クリア） =====
+         名前などの個人情報は送らない。同じ端末かどうかだけ分かるよう、
+         ランダムな匿名IDをこの端末の localStorage（risu-guest-id）に保存して添える。
+         送信は fire-and-forget：失敗してもゲームに影響させず、表示も再送もしない */
+      var GUEST_ID_KEY = "risu-guest-id";
+      var guestIdCache = null;
+      function guestId(){
+        if (guestIdCache) return guestIdCache;
+        var id = null;
+        try { id = window.localStorage.getItem(GUEST_ID_KEY); } catch (e) { id = null; }
+        if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)){
+          if (window.crypto && typeof window.crypto.randomUUID === "function"){
+            id = window.crypto.randomUUID();
+          } else {
+            id = "g-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)
+               + "-" + Math.random().toString(36).slice(2, 10);
+          }
+          try { window.localStorage.setItem(GUEST_ID_KEY, id); } catch (e) { /* 保存できなくてもこの訪問中は同じIDを使う */ }
+        }
+        guestIdCache = id;
+        return id;
+      }
+      /* event: "visit" | "start" | "clear"。problem/seconds/hints は該当するものだけ付ける */
+      function logGuestEvent(event, problem, seconds, hints){
+        try {
+          var payload = { type: "log", event: event, guestId: guestId() };
+          if (typeof problem === "number" && isFinite(problem)) payload.problem = problem;
+          if (typeof seconds === "number" && isFinite(seconds)) payload.seconds = seconds;
+          if (typeof hints === "number" && isFinite(hints)) payload.hints = hints;
+          var body = JSON.stringify(payload);
+          if (navigator.sendBeacon){
+            var queued = navigator.sendBeacon(GUEST_URL, new Blob([body], { type: "text/plain" }));
+            if (queued) return;
+          }
+          fetch(GUEST_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: body,
+            keepalive: true
+          }).catch(function(){ /* 記録できなくても何もしない */ });
+        } catch (e) { /* 記録できなくてもゲームは続ける */ }
+      }
       var sheetLoading = false;
       var sheetLastTry = 0;
       var guestClearInfo = null;      // クリア結果（自己ベスト更新の表示用）{updated, prev}
@@ -1835,6 +1882,8 @@
         $("view-game").scrollTop = 0;
         window.scrollTo(0, 0);
         paintAll(); // 表示後に盤面の実測幅で✘の大きさを合わせ直す
+        /* プレイ開始を記録する（同じ問題の再挑戦・リトライでも開始のたびに送る） */
+        logGuestEvent("start", problemNoOf(p));
       }
 
       function buildBoard(){
@@ -2060,7 +2109,9 @@
         $("panel-clear").classList.remove("hidden");
         var hasNext = cur + 1 < PUZZLES.length;
         $("btn-next").classList.toggle("hidden", !hasNext);
-        /* 記録はどこへも送らず、この端末のベストだけを更新する */
+        /* クリアを記録する（公式タイム＝ヒントペナルティ込み） */
+        logGuestEvent("clear", problemNoOf(PUZZLES[cur]), clearOfficialSec, hintCount);
+        /* 自分のベストはこの端末にだけ残す */
         var gres = recordGuestBest(cur, clearOfficialSec, hintCount);
         guestClearInfo = { updated: gres.updated, prev: gres.prev };
         renderGuestResult();
@@ -3399,6 +3450,7 @@ applyHintXs((genericCells.length? genericCells: (longCells.length? longCells: in
       applyProgress();
       renderList();
       loadSheetProblems();
+      logGuestEvent("visit");
     </script>
   </body>
 </html>
