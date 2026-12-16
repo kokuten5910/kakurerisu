@@ -89,7 +89,7 @@
         /* スクロール抑止（touch-action: none）は盤面の中だけ。ページ側は縦パンを許可し、
            ピンチ／ダブルタップのズーム抑止は JS 側（多指 touchmove・gesture・touchend）で担う */
         touch-action: pan-y;
-        height: 100vh; height: 100dvh; overflow: hidden;
+        height: 100vh; height: 100svh; height: 100dvh; overflow: hidden;
       }
       body {
         margin: 0;
@@ -102,7 +102,7 @@
            touch-action: none は盤面（#board とセル）だけに限定する */
         touch-action: pan-y;
         overscroll-behavior: none;
-        height: 100vh; height: 100dvh; overflow: hidden;
+        height: 100vh; height: 100svh; height: 100dvh; overflow: hidden;
       }
       main {
         max-width: 560px; margin: 0 auto; padding: 14px 14px 20px;
@@ -351,14 +351,20 @@
       @media (prefers-color-scheme: dark) { .msg.good { color: var(--ink); } }
 
       /* 盤面：トレーの上にタイルを1枚ずつ置いた見た目 */
-      .board-wrap { display: flex; justify-content: center; flex: none; }
+      .board-wrap { display: flex; justify-content: center; flex: none; width: 100%; }
       .board {
         flex: none;
-        /* 盤面は1辺を変数で決め、幅と高さに同じ値を明示する（aspect-ratio任せにしない）。
-           幅基準だけでなく、ヘッダー＋進捗＋メッセージ＋ヒントまでが縦画面に収まるよう高さ基準の上限も効かせ、
-           コンテナ幅100%の上限で横はみ出しも防ぐ */
-        --bs: min(94vw, 480px, calc(100dvh - 24rem), 100%);
-        display: grid; width: var(--bs); height: var(--bs); aspect-ratio: 1 / 1;
+        /* 盤面の1辺は「コンテナ幅いっぱい（最大480px）」で決める。
+           以前は dvh と % を含む min() の変数を幅と高さの両方に
+           使っていたが、iOS Safari / LINEのWKWebViewでは dvh 非対応・カスタムプロパティ内の
+           dvhや%（高さ側の100%は親の高さが未確定）の解決に失敗すると幅・高さが無効化され、
+           盤面が1マス分ほどに縮んでしまうことがあった。
+           そのため dvh・%・変数に依存せず、幅基準＋aspect-ratioで正方形にし、
+           さらにJS（fitBoard）が実測したコンテナ幅から幅・高さをpxで明示指定して二重に保証する。
+           縦に収まらない分は #view-game のスクロールで見る（盤面は縮めない） */
+        display: grid; width: 100%; max-width: 480px; height: auto; aspect-ratio: 1 / 1;
+        min-width: 200px; min-width: min(200px, 100%);
+        min-height: 200px; min-height: min(200px, 100vw);
         gap: clamp(3px, 1.1vw, 5px); padding: clamp(7px, 2vw, 11px);
         border-radius: 16px;
         border: 1px solid var(--tray-edge);
@@ -1843,6 +1849,29 @@
         });
       }
 
+      /* ================= 盤面サイズ =================
+         CSSだけに任せず、コンテナの実測幅から盤面の幅・高さをpxで明示指定する。
+         iOS Safari / LINEのWKWebViewで dvh や % の解決に失敗しても盤面が縮まないための保証。
+         1辺 = min(コンテナ幅, 480px)。高さで縮めず、縦のあふれは画面スクロールで見る */
+      var lastBoardSize = 0;
+      function fitBoard(){
+        if (!boardEl) return 0;
+        var wrap = boardEl.parentElement;
+        var avail = wrap ? wrap.clientWidth : 0;
+        if (!avail || avail < 50){
+          /* 非表示中などで実測できないときは画面幅から見積もる（mainの左右padding 28px分を引く） */
+          avail = Math.min(window.innerWidth || 360, 560) - 28;
+        }
+        var size = Math.floor(Math.min(avail, 480));
+        if (size < 200) size = Math.min(200, Math.floor(avail));
+        if (size > 0 && Math.abs(size - lastBoardSize) >= 1){
+          lastBoardSize = size;
+          boardEl.style.width = size + "px";
+          boardEl.style.height = size + "px";
+        }
+        return lastBoardSize;
+      }
+
       /* ================= ゲーム開始 ================= */
       function startProblem(idx){
         cur = idx;
@@ -1881,6 +1910,7 @@
         $("view-game").classList.remove("hidden");
         $("view-game").scrollTop = 0;
         window.scrollTo(0, 0);
+        fitBoard(); // 表示後にコンテナ実測幅で盤面サイズを確定する（iOS WebKit対策）
         paintAll(); // 表示後に盤面の実測幅で✘の大きさを合わせ直す
         /* プレイ開始を記録する（同じ問題の再挑戦・リトライでも開始のたびに送る） */
         logGuestEvent("start", problemNoOf(p));
@@ -1905,7 +1935,7 @@
         /* ✘の大きさは盤面の実測幅から決める（CSSのサイズ計算と食い違うと✘がはみ出して見えるため）。
            非表示中など実測できないときだけ従来の計算式にフォールバックする */
         var boardW = boardEl.clientWidth;
-        if (!boardW || boardW < 50) boardW = Math.min(window.innerWidth * 0.94, 480, Math.max(200, window.innerHeight - 384));
+        if (!boardW || boardW < 50) boardW = lastBoardSize || Math.min((window.innerWidth || 360) - 28, 480);
         var sqSize = Math.max(10, Math.floor((boardW / N) * 0.62));
         var xSize = Math.floor(sqSize * 0.8);
         for (var i = 0; i < cells.length; i++){
@@ -3445,7 +3475,16 @@ applyHintXs((genericCells.length? genericCells: (longCells.length? longCells: in
       $("btn-hint-logic").addEventListener("click", hintLogic);
       $("btn-hint-random").addEventListener("click", hintRandom);
       $("btn-next").addEventListener("click", function(){ if (cur + 1 < PUZZLES.length) startProblem(cur + 1); });
-      window.addEventListener("resize", function(){ if (cur >= 0) paintAll(); });
+      function onViewportChange(){
+        var before = lastBoardSize;
+        fitBoard();
+        if (cur >= 0 && lastBoardSize !== before) paintAll();
+      }
+      window.addEventListener("resize", onViewportChange);
+      window.addEventListener("orientationchange", function(){ setTimeout(onViewportChange, 60); });
+      if (window.visualViewport && window.visualViewport.addEventListener){
+        window.visualViewport.addEventListener("resize", onViewportChange);
+      }
 
       applyProgress();
       renderList();
