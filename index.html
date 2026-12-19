@@ -1100,7 +1100,7 @@
          順位表は家族＋ゲスト合わせたものを出す。家族の名前は頭文字だけ
          （例：🐿️く※※※）で、名前全体は窓口から返ってこない。ゲストは
          任意の名前（risu-guest-name、動物アイコン付き）、空欄なら匿名IDから
-         決まる動物の名前（例：🐸ゲストのカエルさん）で出る。
+         決まる動物の名前（例：🐸カエルさん）で出る。
          クリア記録は既存の自動ログ送信（logGuestEvent）でそのまま順位表に入る。
          ゲスト自身のベストはこの端末の localStorage（risu-guest-best）にも残し、
          順位表の取得がクリア直後のログ送信に追いついていない間は、
@@ -1259,7 +1259,16 @@
       }
       function myGuestLabel(){
         var a = myAnimal(), nm = guestName();
-        return nm ? a[0] + nm : a[0] + "ゲストの" + a[1] + "さん";
+        return nm ? a[0] + nm : a[0] + a[1] + "さん";
+      }
+      /* 窓口から届いた動物の名前が旧形式（例：🐮ゲストのうしさん）でも、
+         「ゲストの」を外して出す。自分で付けた名前はそのまま残す */
+      function normalizeGuestLabel(label){
+        for (var i = 0; i < GUEST_ANIMALS.length; i++){
+          var a = GUEST_ANIMALS[i];
+          if (label === a[0] + "ゲストの" + a[1] + "さん") return a[0] + a[1] + "さん";
+        }
+        return label;
       }
       function updateGuestNameNote(){
         var note = $("guest-name-note");
@@ -1870,6 +1879,7 @@
               if (!label) return;
               /* 家族の名前全体が万一届いても出さないための保険 */
               if (kind === "family" && label.indexOf("※") < 0) label = "？※※※";
+              if (kind === "guest") label = normalizeGuestLabel(label);
               var h = parseInt(row.hints, 10);
               if (!byNo[pnum]) byNo[pnum] = [];
               byNo[pnum].push({
