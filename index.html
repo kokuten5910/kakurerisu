@@ -693,14 +693,25 @@
       .rank h3 { margin: 0 0 6px; font-size: .95rem; font-weight: 900; }
       .btn:disabled { opacity: .55; cursor: default; }
 
-      /* ゲストモードの表示（バナー／1位タイム／クリア結果） */
-      .guest-banner {
-        background: var(--accent-soft); color: var(--ink); border: 1px solid var(--accent);
-        border-radius: 12px; padding: 9px 12px; margin: 0 0 12px;
-        font-weight: 900; font-size: .92rem; line-height: 1.5;
+      /* なまえ入力（任意）／1位タイム／クリア結果 */
+      .name-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+        padding: 12px 14px; box-shadow: var(--shadow); margin: 0 0 14px;
       }
-      .guest-banner span { display: block; font-weight: 700; font-size: .8rem; color: var(--ink-soft); }
-      .guest-banner.game { margin: 0 0 8px; flex: none; }
+      .name-label { display: block; font-weight: 900; font-size: .95rem; margin: 0 0 8px; }
+      .name-label span {
+        background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+        padding: 1px 8px; margin-left: 6px; font-size: .72rem; vertical-align: 2px;
+      }
+      .name-input {
+        width: 100%; box-sizing: border-box; min-height: 2.75rem;
+        font-family: inherit; font-size: 16px; font-weight: 700; color: var(--ink);
+        background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px;
+        padding: 9px 12px; -webkit-appearance: none; appearance: none;
+      }
+      .name-input::placeholder { color: var(--ink-soft); font-weight: 400; }
+      .name-input:focus { outline: 3px solid var(--accent-soft); border-color: var(--accent); }
+      .name-note { color: var(--ink-soft); font-size: .8rem; font-weight: 700; line-height: 1.6; margin: 7px 0 0; }
       .guest-top {
         background: var(--gold-bg); color: var(--gold-ink); border: 1px solid var(--gold-line);
         border-radius: 12px; padding: 10px 12px; margin-top: 12px; line-height: 1.7;
@@ -750,7 +761,11 @@
           <h1>かくれリス</h1>
         </div>
         <p class="lead">色ごとにリスが1匹ずつ隠れているよ。全色・横列・縦列すべてに1匹ずつ、となり合わないように探そう。</p>
-        <div class="guest-banner" id="guest-banner-list" role="status">🎮 ゲストモードでプレイ中<span id="guest-banner-list-sub">クリアすると、名前入力・送信ボタンなしで自動で順位表に入るよ。家族の名前は頭文字だけ、ゲストは動物の名前で出るよ。</span></div>
+        <div class="name-card">
+          <label class="name-label" for="guest-name">なまえ<span>任意</span></label>
+          <input class="name-input" id="guest-name" type="text" maxlength="12" placeholder="ニックネーム" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+          <p class="name-note" id="guest-name-note"></p>
+        </div>
 
         <div class="rules">
           <h2>ルールは3つだけ</h2>
@@ -798,8 +813,8 @@
         <div id="continue-area"></div>
         <div id="plist"></div>
         <div id="pdetail"></div>
-        <p class="note" id="list-note">クリアすると次の問題が開きます。チップをタップすると、その問題の順位表（家族＋ゲスト）と自分のベストが見られます。クリア記録は自動で順位表に入ります（送信ボタンはありません）。</p>
-        <p class="note" style="margin-top:4px">アクセス記録（訪問・プレイ・クリア）を取っています。名前入力はなく、名前などの個人情報は取りません。順位表では動物の名前で出ます。</p>
+        <p class="note" id="list-note">クリアすると次の問題が開きます。チップをタップすると、順位表と自分のベストが見られます。</p>
+        <p class="note" style="margin-top:4px">アクセス記録（訪問・プレイ・クリア）を取っています。</p>
       </section>
 
       <!-- ===== ゲーム ===== -->
@@ -816,8 +831,6 @@
             <span class="pill penalty" id="g-penalty" aria-label="ヒントのペナルティ合計">+0秒</span>
           </div>
         </div>
-
-        <div class="guest-banner game" id="guest-banner-game" role="status">🎮 ゲストモードでプレイ中<span id="guest-banner-game-sub">クリアすると自動で順位表に入るよ（送信ボタンなし）。</span></div>
 
         <div class="msg" id="g-msg" role="status"><span class="msg-text" id="g-msg-text">ダブルタップでリスを置いてみよう</span></div>
 
@@ -1085,10 +1098,10 @@
       var groupOpen = null;           // グループの開閉状態 {key: bool}（初回描画で初期化）
       /* ===== ゲスト専用ページ（常時ゲストモード固定。切り替え用パラメータはない） =====
          順位表は家族＋ゲスト合わせたものを出す。家族の名前は頭文字だけ
-         （例：🐿️く※※※）、ゲストは匿名IDから決まる動物の名前
-         （例：🐸ゲストのカエルさん）で、名前全体は窓口から返ってこない。
-         名前入力・記録送信ボタンはない。クリア記録は既存の自動ログ送信
-         （logGuestEvent）でそのまま順位表に入る。
+         （例：🐿️く※※※）で、名前全体は窓口から返ってこない。ゲストは
+         任意の名前（risu-guest-name、動物アイコン付き）、空欄なら匿名IDから
+         決まる動物の名前（例：🐸ゲストのカエルさん）で出る。
+         クリア記録は既存の自動ログ送信（logGuestEvent）でそのまま順位表に入る。
          ゲスト自身のベストはこの端末の localStorage（risu-guest-best）にも残し、
          順位表の取得がクリア直後のログ送信に追いついていない間は、
          自分の行をこのベストで補って表示する。 */
@@ -1099,12 +1112,13 @@
          取得は ?type=problems（問題リスト）と ?type=ranking&me=<匿名ID>（順位表。
          家族は頭文字だけ・ゲストは動物の名前・自分の行は mine:true）のGET。
          順位表が取れないときだけ ?type=top（名前なし1位タイム）をフォールバックに使う。
-         送信はアクセス記録（type:"log"）のPOSTだけ（クリアも自動送信のみ） */
+         送信はアクセス記録（type:"log"）のPOSTだけ（任意の名前は name として添える） */
       var GUEST_URL = "https://script.google.com/macros/s/AKfycbyqvotAjh8cWNpzsdtiyWC0pR5p9SAavB3zAloQ_QllzZy2KISO5E3SJ9eEy5VBXmQi/exec";
 
       /* ===== アクセス記録（訪問・プレイ開始・クリア） =====
-         名前などの個人情報は送らない。同じ端末かどうかだけ分かるよう、
-         ランダムな匿名IDをこの端末の localStorage（risu-guest-id）に保存して添える。
+         同じ端末かどうかだけ分かるよう、ランダムな匿名IDをこの端末の
+         localStorage（risu-guest-id）に保存して添える。任意の名前を入れた人は
+         その名前（risu-guest-name）も添える。
          送信は fire-and-forget：失敗してもゲームに影響させず、表示も再送もしない */
       var GUEST_ID_KEY = "risu-guest-id";
       var guestIdCache = null;
@@ -1124,10 +1138,35 @@
         guestIdCache = id;
         return id;
       }
+      /* 任意の名前（最大12文字）。入力したらこの端末に保存し、以後の自動ログに添える。
+         空欄なら添えない（順位表では動物の名前で出る） */
+      var GUEST_NAME_KEY = "risu-guest-name";
+      var guestNameCache = null;
+      function normalizeGuestName(v){
+        var t = String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().replace(/\s+/g, " ");
+        return Array.from(t).slice(0, 12).join("");
+      }
+      function guestName(){
+        if (guestNameCache !== null) return guestNameCache;
+        var raw = null;
+        try { raw = window.localStorage.getItem(GUEST_NAME_KEY); } catch (e) { raw = null; }
+        guestNameCache = normalizeGuestName(raw);
+        return guestNameCache;
+      }
+      function setGuestName(v){
+        guestNameCache = normalizeGuestName(v);
+        try {
+          if (guestNameCache) window.localStorage.setItem(GUEST_NAME_KEY, guestNameCache);
+          else window.localStorage.removeItem(GUEST_NAME_KEY);
+        } catch (e) { /* 保存できなくてもこの訪問中は使う */ }
+        return guestNameCache;
+      }
       /* event: "visit" | "start" | "clear"。problem/seconds/hints は該当するものだけ付ける */
       function logGuestEvent(event, problem, seconds, hints){
         try {
           var payload = { type: "log", event: event, guestId: guestId() };
+          var nm = guestName();
+          if (nm) payload.name = nm;
           if (typeof problem === "number" && isFinite(problem)) payload.problem = problem;
           if (typeof seconds === "number" && isFinite(seconds)) payload.seconds = seconds;
           if (typeof hints === "number" && isFinite(hints)) payload.hints = hints;
@@ -1203,8 +1242,9 @@
         try { window.localStorage.setItem(GUEST_BEST_KEY, JSON.stringify(map)); } catch (e) { /* 保存できなくてもゲームは続ける */ }
         return { updated: true, prev: prev };
       }
-      /* 自分の動物の名前。窓口側（guestLabel）と同じ決め方で、匿名IDから毎回同じになる。
-         順位表の自分の行がまだ届いていないときの表示と、バナーの「あなたは〜」に使う */
+      /* 自分の表示名。名前を入れていれば動物アイコン＋名前、空欄なら窓口側
+         （guestLabel）と同じ決め方で匿名IDから決まる動物の名前になる。
+         順位表の自分の行がまだ届いていないときの表示と、名前欄の注記に使う */
       var GUEST_ANIMALS = [
         ["🐿️", "リス"], ["🐸", "カエル"], ["🐰", "うさぎ"], ["🦊", "きつね"],
         ["🐻", "くま"], ["🐼", "ぱんだ"], ["🐨", "こあら"], ["🦉", "ふくろう"],
@@ -1212,18 +1252,40 @@
         ["🐱", "ねこ"], ["🐶", "いぬ"], ["🐷", "ぶた"], ["🐮", "うし"],
         ["🐵", "さる"], ["🐧", "ぺんぎん"], ["🦆", "あひる"], ["🐝", "はち"]
       ];
-      function myGuestLabel(){
+      function myAnimal(){
         var id = guestId(), h = 0;
         for (var i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
-        var a = GUEST_ANIMALS[Math.abs(h) % GUEST_ANIMALS.length];
-        return a[0] + "ゲストの" + a[1] + "さん";
+        return GUEST_ANIMALS[Math.abs(h) % GUEST_ANIMALS.length];
       }
-      function updateGuestBanners(){
-        var label = myGuestLabel();
-        var list = $("guest-banner-list-sub");
-        if (list) list.textContent = "あなたは" + label + "。クリアすると、名前入力・送信ボタンなしで自動で順位表に入るよ。家族の名前は頭文字だけ、ゲストは動物の名前で出るよ。";
-        var game = $("guest-banner-game-sub");
-        if (game) game.textContent = "あなたは" + label + "。クリアすると自動で順位表に入るよ（送信ボタンなし）。";
+      function myGuestLabel(){
+        var a = myAnimal(), nm = guestName();
+        return nm ? a[0] + nm : a[0] + "ゲストの" + a[1] + "さん";
+      }
+      function updateGuestNameNote(){
+        var note = $("guest-name-note");
+        if (note) note.textContent = "順位表では「" + myGuestLabel() + "」で出ます";
+      }
+      /* 名前欄：保存済みの名前を出し、入力のたびに保存する。
+         自分の行の表示名もすぐ切り替わるよう、開いている詳細だけ描き直す */
+      function initGuestNameField(){
+        var input = $("guest-name");
+        if (!input) return;
+        input.value = guestName();
+        updateGuestNameNote();
+        var timer = null;
+        input.addEventListener("input", function(){
+          var chars = Array.from(input.value);
+          if (chars.length > 12) input.value = chars.slice(0, 12).join("");
+          setGuestName(input.value);
+          updateGuestNameNote();
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(function(){ renderDetail(); }, 400);
+        });
+        input.addEventListener("change", function(){
+          input.value = setGuestName(input.value);
+          updateGuestNameNote();
+          renderDetail();
+        });
       }
       /* 記録タイム表示（小数1桁まで。順位の差が見えるようにする） */
       function fmtSec(sec){
@@ -1241,7 +1303,7 @@
         var no = problemNoOf(PUZZLES[idx]);
         if (no == null) return null;
         var rows = (guestRankings[no] || []).map(function(r){
-          return { label: r.label, kind: r.kind, sec: r.sec, hints: r.hints, mine: !!r.mine };
+          return { label: r.mine ? myGuestLabel() : r.label, kind: r.kind, sec: r.sec, hints: r.hints, mine: !!r.mine };
         });
         var mineBest = guestBestOf(idx);
         if (mineBest){
@@ -1780,7 +1842,6 @@
         } else {
           lines += '<div>この問題の最初の記録だよ！</div>';
         }
-        lines += '<div>' + escapeHtml(myGuestLabel()) + 'として、送信ボタンなしで自動で順位表に入るよ</div>';
         box.innerHTML = lines;
         box.classList.remove("hidden");
       }
@@ -2001,13 +2062,12 @@
       function guestRankingHTML(idx){
         var rows = rankingRowsOf(idx);
         if (!rows){
-          return guestTopHTML(idx)
-            + '<p class="rank-note">順位表が取れたら、ここに家族＋ゲストの順位が出るよ。家族の名前は頭文字だけ、ゲストは動物の名前だよ。</p>';
+          return guestTopHTML(idx);
         }
         if (!rows.length){
           return '<div class="guest-top">'
             + '<div class="gt-main">🏆 まだ記録がありません</div>'
-            + '<div class="gt-sub">クリアすると、送信ボタンなしで自動で最初の記録になるよ！</div></div>';
+            + '<div class="gt-sub">最初の記録に挑戦しよう！</div></div>';
         }
         var mineIdx = -1;
         rows.forEach(function(r, i){ if (r.mine) mineIdx = i; });
@@ -2029,9 +2089,10 @@
           h += rowHTML(rows[mineIdx]);
         }
         h += '</tbody></table>';
-        h += '<p class="rank-note">全' + rows.length + '人中'
-          + (rows.length > 10 ? '・上位10件' + (mineIdx >= 10 ? '＋あなたの行' : '') + 'を表示' : '')
-          + '。家族の名前は頭文字だけ、ゲストは動物の名前だよ。クリアすると自動で入るよ（送信ボタンなし）。</p>';
+        if (rows.length > 10){
+          h += '<p class="rank-note">全' + rows.length + '人中・上位10件'
+            + (mineIdx >= 10 ? '＋あなたの行' : '') + 'を表示</p>';
+        }
         return h;
       }
       /* プレイ画面下の「問題Xの順位表」パネル */
@@ -3694,7 +3755,7 @@ applyHintXs((genericCells.length? genericCells: (longCells.length? longCells: in
         window.visualViewport.addEventListener("resize", onViewportChange);
       }
 
-      updateGuestBanners();
+      initGuestNameField();
       applyProgress();
       renderList();
       loadSheetProblems();
